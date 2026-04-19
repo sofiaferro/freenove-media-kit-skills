@@ -1,0 +1,39 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Linux
+*~
+.nfs*
+
+# Editor directories and files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Arduino build artifacts
+*.hex
+*.elf
+*.bin
+build/
+
+# Temporary files
+*.tmp
+*.temp
+*.log
+
+# Secrets (never commit API keys or passwords)
+secrets.h
+config_private.h
+*_private.*
+
+# OS files
+.directory

@@ -12,7 +12,7 @@ Master the essential hardware and software foundations of the Freenove Media Kit
 The **Freenove Media Kit for ESP32-S3** is a comprehensive learning platform featuring:
 - **ESP32-S3 WROOM-1** module (240MHz dual-core, WiFi/Bluetooth 5, 8MB PSRAM)
 - **RGBW LED** (WS2812B addressable LED)
-- **TFT LCD Display** (ST7789 driver, 240x240 or 320x480 pixels)
+- **TFT LCD Display** (FNK0102A: 1.14" 135x240 ST7789, FNK0102B: 3.5" 320x480 ST7796)
 - **Camera Module** (OV2640 or OV3660)
 - **Audio System** (I2S speaker and microphone)
 - **SD Card** (SDMMC interface)
@@ -33,23 +33,32 @@ The **Freenove Media Kit for ESP32-S3** is a comprehensive learning platform fea
 | Component | Pin(s) | Notes |
 |-----------|--------|-------|
 | RGBW LED | GPIO 48 | WS2812B data line |
-| Button | GPIO 19 | Active low with pull-up |
-| Battery ADC | GPIO 20 | 12-bit ADC with voltage divider |
+| Buttons | GPIO 19 | Analog resistor ladder (several keys on one ADC pin) |
+| Battery ADC | GPIO 20 | 12-bit ADC with voltage divider (also LCD reset/power) |
 | SD Card CLK | GPIO 39 | SDMMC clock (fixed) |
 | SD Card CMD | GPIO 38 | SDMMC command (fixed) |
 | SD Card D0 | GPIO 40 | SDMMC data (fixed) |
 | I2S BCLK | GPIO 42 | Audio bit clock |
 | I2S DOUT | GPIO 1 | Audio data output |
 | I2S LRC | GPIO 41 | Audio left/right clock |
-| I2S DIN | GPIO 46 | Audio data input (mic) |
-| TFT SCK | GPIO 21 | Display SPI clock |
-| TFT MOSI | GPIO 47 | Display SPI data |
-| TFT CS | GPIO 10 | Display chip select |
-| TFT DC | GPIO 16 | Display data/command |
-| TFT RST | GPIO 15 | Display reset |
-| TFT BL | GPIO 20 | Display backlight (shared with battery) |
+| Mic I2S SCK | GPIO 3 | Microphone bit clock |
+| Mic I2S WS | GPIO 14 | Microphone word select |
+| Mic I2S DIN | GPIO 46 | Microphone data input |
+| TFT SCLK | GPIO 47 | Display SPI clock |
+| TFT MOSI | GPIO 21 | Display SPI data |
+| TFT CS | -1 | Not wired (always selected) |
+| TFT DC | GPIO 45 | Display data/command |
+| TFT RST | -1 (1.14") / GPIO 20 (3.5") | 1.14" sketches pulse GPIO 20 low/high before `tft.init()` |
+| TFT BL | GPIO 2 | Display backlight |
+| Camera | 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18 | See freenove-camera-display (`CAMERA_MODEL_ESP32S3_EYE`) |
+
+**Source**: these pins come from Freenove's official repo for this kit
+([Freenove_Media_Kit_for_ESP32-S3](https://github.com/Freenove/Freenove_Media_Kit_for_ESP32-S3), FNK0102):
+the `Sketches/` folder and `Libraries/TFT_eSPI_Setups.zip`. Camera and display pins were verified on
+real hardware (FNK0102A, OV2640). When in doubt, trust those files over this table.
 
 **Note**: Some pins are fixed and must not be changed (SD card, certain I2S). Others can be remapped in software if needed.
+The ESP32-S3 has no GPIO 22-25, and GPIO 26-37 are taken by flash and octal PSRAM on this module, so never assign them.
 
 ## Quick Start Decision Tree
 
@@ -85,15 +94,15 @@ The **Freenove Media Kit for ESP32-S3** is a comprehensive learning platform fea
 
 **Required settings for Freenove Media Kit:**
 - **Board**: "ESP32S3 Dev Module"
-- **Port**: Select your COM port (Windows) or /dev/tty.usbserial-* (macOS/Linux)
-- **USB CDC On Boot**: Enabled
+- **Port**: Select your COM port (Windows), /dev/cu.usbmodem* or /dev/cu.wchusbserial* (macOS, CH343 bridge), /dev/ttyACM* or /dev/ttyUSB* (Linux)
+- **USB CDC On Boot**: Disabled when you connect through the CH343 port (Serial goes to UART0); Enabled only when using the native USB port
 - **CPU Frequency**: 240MHz (WiFi/BT)
 - **Core Debug Level**: None (or Verbose for troubleshooting)
 - **Erase All Flash Before Sketch Upload**: Disabled (or Enabled for clean slate)
 - **Flash Mode**: QIO 80MHz
 - **Flash Size**: 16MB (128MBit)
 - **Partition Scheme**: Huge APP (3MB No OTA/1MB SPIFFS)
-- **PSRAM**: QSPI PSRAM
+- **PSRAM**: OPI PSRAM (verified on FNK0102A)
 - **Upload Mode**: UART0 / Hardware CDC and JTAG
 
 ### 4. Install Required Libraries
@@ -205,7 +214,10 @@ for (int i = 0; i < 255; i++) {
 
 ## Button Input
 
-The kit includes a user button connected to GPIO 19.
+The kit's buttons share GPIO 19 through a resistor ladder: each key pulls the pin to a different
+voltage. Freenove's `driver_button.cpp` (in `Sketch_14_LVGL_Camera`) uses these thresholds in mV:
+`{2800 (idle), 0, 700, 2000, 1350, 2600}` with a +/-100 mV window. A plain `digitalRead() == LOW`
+only catches the key that pulls to 0 V, so prefer the analog method.
 
 ### Reading Button State
 
@@ -560,9 +572,11 @@ Once comfortable with fundamentals, proceed to:
 
 | GPIO | Input | Output | ADC | Notes |
 |------|-------|--------|-----|-------|
-| 0-21 | Yes | Yes | 0-9 | General purpose |
-| 35-48 | Yes | Yes | 0-9 | General purpose |
-| 19-20 | Yes | Yes | 0-1 | ADC1 (used for button/battery) |
+| 0-21 | Yes | Yes | 1-20 | General purpose (ADC1 on 1-10, ADC2 on 11-20) |
+| 22-25 | - | - | - | Do not exist on ESP32-S3 |
+| 26-37 | - | - | - | Flash and octal PSRAM, do not use |
+| 38-48 | Yes | Yes | No | General purpose |
+| 19-20 | Yes | Yes | ADC2 | Button ladder / battery |
 | 38-40 | Yes | Yes | No | SDMMC (fixed) |
 | 41-42 | Yes | Yes | No | I2S (commonly used) |
 | 1, 3, 46 | Yes | Yes | No | I2S audio pins |

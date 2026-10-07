@@ -41,37 +41,43 @@ Two display options available:
 
 ## Pin Assignments
 
+Source of truth: Freenove's official repo for this kit,
+[Freenove_Media_Kit_for_ESP32-S3](https://github.com/Freenove/Freenove_Media_Kit_for_ESP32-S3).
+Camera pins are the `CAMERA_MODEL_ESP32S3_EYE` block of `Sketches/Sketch_09_1_Camera_TFT_Show/camera_pins.h`;
+display pins come from `Libraries/TFT_eSPI_Setups.zip`. Verified on a FNK0102A (1.14", OV2640).
+
 ### Camera Pins (Fixed)
 | Signal | GPIO | Description |
 |--------|------|-------------|
-| D0 | 4 | Data bit 0 |
-| D1 | 5 | Data bit 1 |
-| D2 | 18 | Data bit 2 |
-| D3 | 23 | Data bit 3 |
-| D4 | 36 | Data bit 4 |
-| D5 | 37 | Data bit 5 |
-| D6 | 8 | Data bit 6 |
-| D7 | 9 | Data bit 7 |
+| D0 (Y2) | 11 | Data bit 0 |
+| D1 (Y3) | 9 | Data bit 1 |
+| D2 (Y4) | 8 | Data bit 2 |
+| D3 (Y5) | 10 | Data bit 3 |
+| D4 (Y6) | 12 | Data bit 4 |
+| D5 (Y7) | 18 | Data bit 5 |
+| D6 (Y8) | 17 | Data bit 6 |
+| D7 (Y9) | 16 | Data bit 7 |
 | XCLK | 15 | Pixel clock output |
 | PCLK | 13 | Pixel clock input |
 | VSYNC | 6 | Vertical sync |
 | HREF | 7 | Horizontal sync |
-| SDA | 17 | SCCB data |
-| SCL | 12 | SCCB clock |
+| SDA | 4 | SCCB data |
+| SCL | 5 | SCCB clock |
 | PWDN | -1 | Power down |
 | RESET | -1 | Reset |
 
-### Display Pins (Configurable via TFT_eSPI)
-Default configuration:
-| Signal | GPIO | Description |
-|--------|------|-------------|
-| SCK | 21 | SPI clock |
-| MOSI | 47 | SPI data out |
-| MISO | -1 | Not used |
-| CS | 10 | Chip select |
-| DC | 16 | Data/command |
-| RST | 15 | Reset |
-| BL | 20 | Backlight |
+### Display Pins (TFT_eSPI)
+| Signal | 1.14" (FNK0102A) | 3.5" (FNK0102B) | Description |
+|--------|------------------|-----------------|-------------|
+| SCLK | 47 | 47 | SPI clock |
+| MOSI | 21 | 21 | SPI data out |
+| MISO | -1 | -1 | Not used |
+| CS | -1 | -1 | Not wired |
+| DC | 45 | 45 | Data/command |
+| RST | -1 | 20 | Reset |
+| BL | 2 | 2 | Backlight |
+
+On the 1.14" board, Freenove's sketches also pulse GPIO 20 low then high before `tft.init()` (`tftRst()`).
 
 ## Quick Start Decision Tree
 
@@ -97,20 +103,20 @@ Default configuration:
 ```cpp
 #include "esp_camera.h"
 
-// Pin definitions (from camera_pins.h)
+// Pin definitions (camera_pins.h, CAMERA_MODEL_ESP32S3_EYE)
 #define PWDN_GPIO_NUM     -1
 #define RESET_GPIO_NUM    -1
 #define XCLK_GPIO_NUM     15
-#define SIOD_GPIO_NUM     17
-#define SIOC_GPIO_NUM     12
-#define Y9_GPIO_NUM       8
-#define Y8_GPIO_NUM       9
-#define Y7_GPIO_NUM       37
-#define Y6_GPIO_NUM       36
-#define Y5_GPIO_NUM       23
-#define Y4_GPIO_NUM       18
-#define Y3_GPIO_NUM       5
-#define Y2_GPIO_NUM       4
+#define SIOD_GPIO_NUM     4
+#define SIOC_GPIO_NUM     5
+#define Y9_GPIO_NUM       16
+#define Y8_GPIO_NUM       17
+#define Y7_GPIO_NUM       18
+#define Y6_GPIO_NUM       12
+#define Y5_GPIO_NUM       10
+#define Y4_GPIO_NUM       8
+#define Y3_GPIO_NUM       9
+#define Y2_GPIO_NUM       11
 #define VSYNC_GPIO_NUM    6
 #define HREF_GPIO_NUM     7
 #define PCLK_GPIO_NUM     13
@@ -380,18 +386,27 @@ void sendHomePage(WiFiClient& client) {
 
 **Important**: Configure TFT_eSPI before use!
 
-**Edit User_Setup.h** (in TFT_eSPI library folder):
+Use Freenove's setup files from `Libraries/TFT_eSPI_Setups.zip` (`FNK0102A_1.14_135x240_ST7789.h`
+or `FNK0102B_3.5_320x480_ST7796.h`) with TFT_eSPI 2.5.43. Either select one in `User_Setup_Select.h`,
+or leave the library untouched and inject it at build time:
+`-DUSER_SETUP_LOADED=1 -include /path/to/FNK0102A_1.14_135x240_ST7789.h`
+(with arduino-cli: `--build-property "compiler.cpp.extra_flags=..."` and the same for `compiler.c.extra_flags`).
+
+Key lines of the 1.14" setup:
 ```cpp
-// For 1.14 inch display
 #define ST7789_DRIVER
+#define TFT_RGB_ORDER TFT_BGR
 #define TFT_WIDTH  135
 #define TFT_HEIGHT 240
-#define TFT_MOSI 47
-#define TFT_SCLK 21
-#define TFT_CS   10
-#define TFT_DC   16
-#define TFT_RST  15
-#define TFT_BL   20
+#define TFT_INVERSION_ON
+#define TFT_BL   2
+#define TFT_BACKLIGHT_ON HIGH
+#define TFT_MOSI 21
+#define TFT_SCLK 47
+#define TFT_CS   -1
+#define TFT_DC   45
+#define TFT_RST  -1
+#define USE_HSPI_PORT
 #define LOAD_GLCD
 #define LOAD_FONT2
 #define LOAD_FONT4
@@ -400,7 +415,7 @@ void sendHomePage(WiFiClient& client) {
 #define LOAD_FONT8
 #define LOAD_GFXFF
 #define SMOOTH_FONT
-#define SPI_FREQUENCY  40000000
+#define SPI_FREQUENCY  80000000
 ```
 
 ### Basic Graphics
@@ -411,10 +426,12 @@ void sendHomePage(WiFiClient& client) {
 TFT_eSPI tft = TFT_eSPI();
 
 void setup() {
-  // Initialize backlight
+  // LCD reset pulse on GPIO 20, as in Freenove's tftRst()
   pinMode(20, OUTPUT);
+  digitalWrite(20, LOW);
+  delay(50);
   digitalWrite(20, HIGH);
-  delay(100);
+  delay(50);
   
   // Initialize display
   tft.init();
@@ -527,9 +544,12 @@ TFT_eSPI tft = TFT_eSPI();
 void setup() {
   Serial.begin(115200);
   
-  // Init display
+  // Init display (LCD reset pulse on GPIO 20, then init)
   pinMode(20, OUTPUT);
+  digitalWrite(20, LOW);
+  delay(50);
   digitalWrite(20, HIGH);
+  delay(50);
   tft.init();
   tft.setRotation(1);
   
@@ -602,7 +622,7 @@ void displayCropped(camera_fb_t *fb, int screenW, int screenH) {
 ## Display Backlight Control
 
 ```cpp
-#define TFT_BL 20
+#define TFT_BL 2
 
 void setBacklight(bool on) {
   pinMode(TFT_BL, OUTPUT);
@@ -663,7 +683,7 @@ s->set_gainceiling(s, GAINCEILING_2X);
 
 **Solutions:**
 1. Check all pins are correct (use provided camera_pins.h)
-2. Verify PSRAM is enabled (Tools → PSRAM → QSPI PSRAM)
+2. Verify PSRAM is enabled (Tools → PSRAM → OPI PSRAM)
 3. Try lower XCLK frequency (5000000)
 4. Check camera module is properly connected
 5. Try smaller frame size first
@@ -673,8 +693,8 @@ s->set_gainceiling(s, GAINCEILING_2X);
 **Problem**: TFT stays black
 
 **Solutions:**
-1. Check backlight is on (GPIO 20 HIGH)
-2. Verify User_Setup.h has correct pins
+1. Check backlight is on (GPIO 2 HIGH) and GPIO 20 was pulsed before `tft.init()`
+2. Verify the Freenove setup file for your screen is the one being compiled
 3. Check SPI frequency not too high
 4. Try different rotation
 5. Verify library recompiled after User_Setup.h changes
@@ -750,8 +770,8 @@ Camera + display + audio:
 
 | Display | Resolution | Colors | Driver | SPI Speed |
 |---------|------------|--------|--------|-----------|
-| 1.14 inch | 135x240 | 16-bit | ST7789 | 40MHz |
-| 3.5 inch | 320x480 | 16-bit | ST7796 | 40MHz |
+| 1.14 inch | 135x240 | 16-bit | ST7789 | 80MHz |
+| 3.5 inch | 320x480 | 16-bit | ST7796 | 80MHz |
 
 ### Camera Sensors
 
